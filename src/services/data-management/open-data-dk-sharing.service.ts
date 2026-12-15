@@ -7,13 +7,13 @@ import { ContactPoint, Dataset, DCATRootObject, Distribution } from "@dto/open-d
 import { OpenDataDkDataset } from "@entities/open-data-dk-dataset.entity";
 import { Organization } from "@entities/organization.entity";
 import { PayloadDecoderExecutorService } from "./payload-decoder-executor.service";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
 import { IoTDevice } from "@entities/iot-device.entity";
 import configuration from "@config/configuration";
 import { OpenDataDkSharingController } from "@admin-controller/open-data-dk-sharing.controller";
 import { ErrorCodes } from "@enum/error-codes.enum";
 import { IoTDeviceType } from "@enum/device-type.enum";
 import { ChirpstackDeviceService } from "@services/chirpstack/chirpstack-device.service";
+import { DataTargetConnectionConsumer } from "@entities/data-target-connection-consumer.entity";
 
 @Injectable()
 export class OpenDataDkSharingService {
@@ -32,9 +32,10 @@ export class OpenDataDkSharingService {
       .createQueryBuilder("dataset")
       .innerJoinAndSelect("dataset.dataTarget", "dt")
       .innerJoinAndSelect("dt.connections", "connections")
-      .innerJoinAndSelect("connections.iotDevices", "devices")
+      .innerJoinAndSelect("connections.consumers", "consumers")
+      .innerJoinAndSelect("consumers.iotDevices", "devices")
       .leftJoinAndSelect("devices.deviceModel", "dm")
-      .leftJoinAndSelect("connections.payloadDecoder", "pd")
+      .leftJoinAndSelect("consumers.payloadDecoder", "pd")
       .innerJoinAndSelect("devices.latestReceivedMessage", "msg")
       .where("dataset.id = :id", { id: dataset.id })
       .getOne();
@@ -67,37 +68,33 @@ export class OpenDataDkSharingService {
 
   private async decodeData(rawData: OpenDataDkDataset) {
     const results: any[] = [];
-    for (const connection of rawData.dataTarget.connections) {
-      this.logger.debug(`Got connection(${connection.id})`);
-      for (const device of connection.iotDevices) {
-        await this.decodeDevice(device, connection, results);
+    for (const consumer of rawData.dataTarget.connections.flatMap(c => c.consumers)) {
+      this.logger.debug(`Got connection(${consumer.id})`);
+      for (const device of consumer.iotDevices) {
+        await this.decodeDevice(device, consumer, results);
       }
     }
     return results;
   }
 
-  private async decodeDevice(
-    device: IoTDevice,
-    connection: IoTDevicePayloadDecoderDataTargetConnection,
-    results: any[]
-  ) {
+  private async decodeDevice(device: IoTDevice, consumer: DataTargetConnectionConsumer, results: any[]) {
     this.logger.debug(`Doing device ${device.name} / ${device.id}`);
     if (!device.latestReceivedMessage) {
       this.logger.debug(`Device ${device.name} / ${device.id} has no data ... skipping`);
       return;
     }
     try {
-      if (connection.payloadDecoder != null) {
+      if (consumer.payloadDecoder != null) {
         // Enrich lorawan devices with chirpstack data
         if (
           device.type === IoTDeviceType.LoRaWAN &&
-          connection.payloadDecoder.decodingFunction.includes("lorawanSettings")
+          consumer.payloadDecoder.decodingFunction.includes("lorawanSettings")
         ) {
           device = await this.chirpstackDeviceService.enrichLoRaWANDevice(device);
         }
 
         const decoded = await this.payloadDecoderExecutorService.callUntrustedCode(
-          connection.payloadDecoder.decodingFunction,
+          consumer.payloadDecoder.decodingFunction,
           device,
           device.latestReceivedMessage.rawData
         );
@@ -107,7 +104,7 @@ export class OpenDataDkSharingService {
       }
     } catch (err) {
       this.logger.error(
-        `Got error during decode of device(${device.id}) with decoder(${connection.payloadDecoder.id}): ${err}`
+        `Got error during decode of device(${device.id}) with decoder(${consumer.payloadDecoder.id}): ${err}`
       );
       results.push({
         error: `Could not decode data for device(${device.id})`,

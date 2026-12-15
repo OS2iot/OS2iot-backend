@@ -1,7 +1,7 @@
+import { IsBoolean, IsOptional } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { IsBoolean, IsNumber, IsOptional } from "class-validator";
 
-export class CreateIoTDevicePayloadDecoderDataTargetConnectionDto {
+export class CreateDataTargetConnectionConsumerDto {
   @ApiProperty({
     required: true,
     type: "array",
@@ -16,14 +16,10 @@ export class CreateIoTDevicePayloadDecoderDataTargetConnectionDto {
   payloadDecoderId?: number;
 
   @ApiProperty({ required: true })
-  @IsNumber()
-  dataTargetId: number;
-
-  @ApiProperty({ required: true })
-  @IsNumber()
-  applicationId: number;
-
-  @ApiProperty({ required: true })
   @IsBoolean()
   defaultConnection: boolean;
+
+  @ApiProperty({ required: true })
+  @IsOptional()
+  connectionId?: number;
 }

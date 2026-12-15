@@ -24,15 +24,15 @@ import {
 import { ComposeAuthGuard } from "@auth/compose-auth.guard";
 import { ApplicationAdmin, Read } from "@auth/roles.decorator";
 import { RolesGuard } from "@auth/roles.guard";
-import { CreateIoTDevicePayloadDecoderDataTargetConnectionDto } from "@dto/create-iot-device-payload-decoder-data-target-connection.dto";
+import { CreateDataTargetConnectionDto } from "@dto/create-data-target-connection.dto";
 import { DeleteResponseDto } from "@dto/delete-application-response.dto";
 import { AuthenticatedRequest } from "@dto/internal/authenticated-request";
 import { ListAllConnectionsResponseDto } from "@dto/list-all-connections-response.dto";
 import { UpdateIoTDevicePayloadDecoderDataTargetConnectionDto as UpdateConnectionDto } from "@dto/update-iot-device-payload-decoder-data-target-connection.dto";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
 import { ErrorCodes } from "@enum/error-codes.enum";
 import { ApplicationAccessScope, checkIfUserHasAccessToApplication } from "@helpers/security-helper";
-import { IoTDevicePayloadDecoderDataTargetConnectionService } from "@services/device-management/iot-device-payload-decoder-data-target-connection.service";
+import { DataTargetConnectionService } from "@services/device-management/data-target-connection.service";
 import { IoTDeviceService } from "@services/device-management/iot-device.service";
 import { AuditLog } from "@services/audit-log.service";
 import { ActionType } from "@entities/audit-log-entry";
@@ -47,9 +47,9 @@ import { ListAllConnectionsQuery } from "@dto/list-all-connections.query";
 @Read()
 @ApiForbiddenResponse()
 @ApiUnauthorizedResponse()
-export class IoTDevicePayloadDecoderDataTargetConnectionController {
+export class DataTargetConnectionController {
   constructor(
-    private service: IoTDevicePayloadDecoderDataTargetConnectionService,
+    private service: DataTargetConnectionService,
     private iotDeviceService: IoTDeviceService
   ) {}
 
@@ -79,7 +79,7 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
     if (req.user.permissions.isGlobalAdmin) {
       return await this.service.findAllByDataTargetId(id);
     } else {
-      const allowed = req.user.permissions.getAllOrganizationsWithDataTargetAdmin();
+      const allowed = req.user.permissions.getAllApplicationsWithAtLeastRead();
       return await this.service.findAllByDataTargetId(id, allowed);
     }
   }
@@ -103,7 +103,7 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
   async getById(
     @Req() req: AuthenticatedRequest,
     @Param("id", new ParseIntPipe()) id: number
-  ): Promise<IoTDevicePayloadDecoderDataTargetConnection> {
+  ): Promise<DataTargetConnection> {
     if (req.user.permissions.getAllApplicationsWithAtLeastRead().length === 0 && !req.user.permissions.isGlobalAdmin) {
       throw new NotFoundException(ErrorCodes.IdDoesNotExists);
     }
@@ -121,16 +121,19 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
   async create(
     @Req() req: AuthenticatedRequest,
     @Body()
-    createDto: CreateIoTDevicePayloadDecoderDataTargetConnectionDto
-  ): Promise<IoTDevicePayloadDecoderDataTargetConnection> {
+    createDto: CreateDataTargetConnectionDto
+  ): Promise<DataTargetConnection> {
     try {
-      await this.checkUserHasWriteAccessToAllIotDevices(createDto.iotDeviceIds, req);
+      await this.checkUserHasWriteAccessToAllIotDevices(
+        createDto.consumers.flatMap(c => c.iotDeviceIds),
+        req
+      );
       const result = await this.service.create(createDto, req.user.userId);
 
-      AuditLog.success(ActionType.CREATE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, result.id);
+      AuditLog.success(ActionType.CREATE, DataTargetConnection.name, req.user.userId, result.id);
       return result;
     } catch (err) {
-      AuditLog.fail(ActionType.CREATE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId);
+      AuditLog.fail(ActionType.CREATE, DataTargetConnection.name, req.user.userId);
       throw err;
     }
   }
@@ -147,15 +150,15 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
     @Req() req: AuthenticatedRequest,
     @Param("id", new ParseIntPipe()) id: number,
     @Body() updateDto: UpdateConnectionDto
-  ): Promise<IoTDevicePayloadDecoderDataTargetConnection> {
+  ): Promise<DataTargetConnection> {
     try {
       await this.checkIfUpdateIsAllowed(updateDto, req, id);
       const result = await this.service.update(id, updateDto, req.user.userId);
 
-      AuditLog.success(ActionType.UPDATE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, result.id);
+      AuditLog.success(ActionType.UPDATE, DataTargetConnection.name, req.user.userId, result.id);
       return result;
     } catch (err) {
-      AuditLog.fail(ActionType.UPDATE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, id);
+      AuditLog.fail(ActionType.UPDATE, DataTargetConnection.name, req.user.userId, id);
       throw err;
     }
   }
@@ -170,19 +173,21 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
   })
   async appendCopiedDevice(
     @Req() req: AuthenticatedRequest,
-    @Param("id", new ParseIntPipe()) id: number,
+    @Param("id", new ParseIntPipe()) consumerId: number,
     @Body() dto: AppendCopiedDeviceDto
-  ): Promise<IoTDevicePayloadDecoderDataTargetConnection> {
+  ): Promise<DataTargetConnection> {
     try {
       const newIotDevice = await this.iotDeviceService.findOne(dto.deviceId);
       checkIfUserHasAccessToApplication(req, newIotDevice.application.id, ApplicationAccessScope.Write);
+      const consumer = await this.service.findConsumer(consumerId);
+      checkIfUserHasAccessToApplication(req, consumer.connection?.application?.id, ApplicationAccessScope.Write);
 
-      const result = await this.service.appendCopiedDevice(id, newIotDevice, req.user.userId);
+      const result = await this.service.appendCopiedDevice(consumer, newIotDevice, req.user.userId);
 
-      AuditLog.success(ActionType.UPDATE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, result.id);
+      AuditLog.success(ActionType.UPDATE, DataTargetConnection.name, req.user.userId, result.id);
       return result;
     } catch (err) {
-      AuditLog.fail(ActionType.UPDATE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, id);
+      AuditLog.fail(ActionType.UPDATE, DataTargetConnection.name, req.user.userId, consumerId);
       throw err;
     }
   }
@@ -199,17 +204,17 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
     try {
       const oldConnection = await this.service.findOne(id);
       await this.checkUserHasWriteAccessToAllIotDevices(
-        oldConnection.iotDevices.map(x => x.id),
+        oldConnection.consumers.flatMap(c => c.iotDevices).map(x => x.id),
         req
       );
       const result = await this.service.delete(id);
       if (result.affected === 0) {
         throw new NotFoundException(ErrorCodes.IdDoesNotExists);
       }
-      AuditLog.success(ActionType.DELETE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, id);
+      AuditLog.success(ActionType.DELETE, DataTargetConnection.name, req.user.userId, id);
       return new DeleteResponseDto(result.affected);
     } catch (err) {
-      AuditLog.fail(ActionType.DELETE, IoTDevicePayloadDecoderDataTargetConnection.name, req.user.userId, id);
+      AuditLog.fail(ActionType.DELETE, DataTargetConnection.name, req.user.userId, id);
       throw err;
     }
   }
@@ -222,12 +227,14 @@ export class IoTDevicePayloadDecoderDataTargetConnectionController {
   }
 
   private async checkIfUpdateIsAllowed(updateDto: UpdateConnectionDto, req: AuthenticatedRequest, id: number) {
-    const newIotDevice = await this.iotDeviceService.findOneWithApplicationAndMetadata(updateDto.iotDeviceIds[0]);
-    checkIfUserHasAccessToApplication(req, newIotDevice.application.id, ApplicationAccessScope.Write);
+    checkIfUserHasAccessToApplication(req, updateDto.applicationId, ApplicationAccessScope.Write);
     const oldConnection = await this.service.findOne(id);
-    await this.checkUserHasWriteAccessToAllIotDevices(updateDto.iotDeviceIds, req);
-    const oldIds = oldConnection.iotDevices.map(x => x.id);
-    if (updateDto.iotDeviceIds != oldIds) {
+    await this.checkUserHasWriteAccessToAllIotDevices(
+      updateDto.consumers.flatMap(c => c.iotDeviceIds),
+      req
+    );
+    const oldIds = oldConnection.consumers.flatMap(c => c.iotDevices).map(x => x.id);
+    if (updateDto.consumers.flatMap(c => c.iotDeviceIds) != oldIds) {
       await this.checkUserHasWriteAccessToAllIotDevices(oldIds, req);
     }
   }

@@ -1,3 +1,3 @@
-import { CreateIoTDevicePayloadDecoderDataTargetConnectionDto } from "@dto/create-iot-device-payload-decoder-data-target-connection.dto";
+import { CreateDataTargetConnectionDto } from "@dto/create-data-target-connection.dto";
 
-export class UpdateIoTDevicePayloadDecoderDataTargetConnectionDto extends CreateIoTDevicePayloadDecoderDataTargetConnectionDto {}
+export class UpdateIoTDevicePayloadDecoderDataTargetConnectionDto extends CreateDataTargetConnectionDto {}

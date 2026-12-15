@@ -74,10 +74,9 @@ import { caCertPath } from "@resources/resource-paths";
 import { DeviceProfileService } from "@services/chirpstack/device-profile.service";
 import { ApplicationChirpstackService } from "@services/chirpstack/chirpstack-application.service";
 import { UpdateIoTDeviceApplication } from "@dto/update-iot-device-application.dto";
-import { DataTargetService } from "@services/data-targets/data-target.service";
-import { PayloadDecoderService } from "@services/data-management/payload-decoder.service";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
-import { IoTDevicePayloadDecoderDataTargetConnectionService } from "@services/device-management/iot-device-payload-decoder-data-target-connection.service";
+import { DataTargetConnectionService } from "@services/device-management/data-target-connection.service";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
+import { DataTargetConnectionConsumer } from "@entities/data-target-connection-consumer.entity";
 
 type IoTDeviceOrSpecialized =
   IoTDevice | LoRaWANDeviceWithChirpstackDataDto | SigFoxDeviceWithBackendDataDto | MQTTInternalBrokerDeviceDTO;
@@ -99,8 +98,8 @@ export class IoTDeviceService {
     private mqttInternalBrokerDeviceRepository: Repository<MQTTInternalBrokerDevice>,
     @InjectRepository(MQTTExternalBrokerDevice)
     private mqttExternalBrokerDeviceRepository: Repository<MQTTExternalBrokerDevice>,
-    @InjectRepository(IoTDevicePayloadDecoderDataTargetConnection)
-    private deviceConnectionsRepository: Repository<IoTDevicePayloadDecoderDataTargetConnection>,
+    @InjectRepository(DataTargetConnectionConsumer)
+    private consumerRepository: Repository<DataTargetConnectionConsumer>,
     private entityManager: EntityManager,
     @Inject(forwardRef(() => ApplicationService))
     private applicationService: ApplicationService,
@@ -117,8 +116,8 @@ export class IoTDeviceService {
     private encryptionHelperService: EncryptionHelperService,
     private csvGeneratorService: CsvGeneratorService,
     private deviceProfileService: DeviceProfileService,
-    @Inject(forwardRef(() => IoTDevicePayloadDecoderDataTargetConnectionService))
-    private dataTargetConnectionService: IoTDevicePayloadDecoderDataTargetConnectionService
+    @Inject(forwardRef(() => DataTargetConnectionService))
+    private dataTargetConnectionService: DataTargetConnectionService
   ) {}
 
   async findOne(id: number): Promise<IoTDevice> {
@@ -375,6 +374,8 @@ export class IoTDeviceService {
       const deviceModel = await this.deviceModelService.getById(updateDto.deviceModelId);
       const isSameOrganization = application.belongsTo.id === existingIoTDevice.application.belongsTo.id;
 
+      if (existingIoTDevice.application.id === application.id) return existingIoTDevice;
+
       if (!application) {
         throw new BadRequestException(ErrorCodes.NotValidFormat);
       }
@@ -383,59 +384,90 @@ export class IoTDeviceService {
         await this.dataTargetConnectionService.findAllByApplicationId({
           applicationId: existingIoTDevice.application.id,
         })
-      ).data.filter(c => c.iotDevices.map(d => d.id).includes(existingIoTDevice.id));
-      const newConnections: IoTDevicePayloadDecoderDataTargetConnection[] = [];
-      const existingConnections: IoTDevicePayloadDecoderDataTargetConnection[] = [];
+      ).data.filter(c =>
+        c.consumers
+          .flatMap(c => c.iotDevices)
+          .map(d => d.id)
+          .includes(existingIoTDevice.id)
+      );
 
       // Get existing on new app with same settings
-      for (const deviceConnection of deviceConnections) {
-        deviceConnection.iotDevices = deviceConnection.iotDevices.filter(d => d.id !== existingIoTDevice.id);
-        const matchingConnection = await this.dataTargetConnectionService.findBySimilarConnection(
-          application.id,
-          deviceConnection.dataTarget.id,
-          deviceConnection.payloadDecoder.id
-        );
+      const applicationConnections = (
+        await this.dataTargetConnectionService.findAllByApplicationId({ applicationId: application.id })
+      ).data;
+      for (const consumer of deviceConnections
+        .flatMap(c => c.consumers)
+        .filter(c => c.iotDevices.map(d => d.id).includes(id))) {
+        const connection = deviceConnections.find(c => c.consumers.map(c => c.id).includes(consumer.id));
+        consumer.iotDevices = consumer.iotDevices.filter(d => d.id !== existingIoTDevice.id);
+        const matchingConnections = applicationConnections.filter(c => c.dataTarget.id === connection.dataTarget.id);
 
-        if (matchingConnection.length === 0) {
-          newConnections.push(deviceConnection);
+        if (matchingConnections.length === 0) {
+          // Completely new connection
+          if (!isSameOrganization) continue;
+
+          const newConnection = new DataTargetConnection();
+          newConnection.dataTarget = connection.dataTarget;
+          newConnection.application = application;
+          const newConsumer = new DataTargetConnectionConsumer();
+          newConsumer.payloadDecoder = consumer.payloadDecoder;
+          newConsumer.iotDevices = [existingIoTDevice];
+          newConnection.consumers = [newConsumer];
+          applicationConnections.push(newConnection);
           continue;
         }
 
-        matchingConnection.forEach(c => {
-          c.iotDevices.push(existingIoTDevice);
+        const matchingConsumer = matchingConnections.filter(c =>
+          c.consumers.some(con => con.payloadDecoder?.id === consumer.payloadDecoder?.id)
+        );
+
+        if (matchingConsumer.length !== 0) {
+          // Existing connection and consumer pair (Validate reference)
+          matchingConsumer
+            .flatMap(c => c.consumers)
+            .filter(c => c.payloadDecoder?.id === consumer.payloadDecoder?.id)
+            .forEach(c => {
+              if (!c.iotDevices.some(d => d.id === existingIoTDevice.id)) {
+                c.iotDevices.push(existingIoTDevice);
+              }
+            });
+
+          continue;
+        }
+
+        // Existing connection new consumer
+        matchingConnections.forEach(c => {
+          const newConsumer = new DataTargetConnectionConsumer();
+          newConsumer.payloadDecoder = consumer.payloadDecoder;
+          newConsumer.iotDevices = [existingIoTDevice];
+          c.consumers.push(newConsumer);
         });
-        existingConnections.push(...matchingConnection);
       }
 
-      const connectionArray: IoTDevicePayloadDecoderDataTargetConnection[] = newConnections.map(c => {
-        const connection = new IoTDevicePayloadDecoderDataTargetConnection();
-        connection.dataTarget = c.dataTarget;
-        connection.payloadDecoder = c.payloadDecoder;
-        connection.iotDevices = [existingIoTDevice];
-        connection.application = application;
-        return connection;
-      });
-      const defaultApplicationConnections = await this.dataTargetConnectionService.findAllDefaultsForApplicationIds([
-        application.id,
-      ]);
+      const defaultApplicationConnections = applicationConnections.filter(d =>
+        d.consumers.some(c => c.defaultConnection)
+      );
 
-      defaultApplicationConnections.forEach(c => {
-        c.iotDevices.push(existingIoTDevice);
-      });
+      defaultApplicationConnections
+        .flatMap(c => c.consumers)
+        .filter(c => c.defaultConnection)
+        .forEach(c => {
+          if (!c.iotDevices.some(d => d.id === existingIoTDevice.id)) {
+            c.iotDevices.push(existingIoTDevice);
+          }
+        });
 
       existingIoTDevice.application = application;
       existingIoTDevice.deviceModel = deviceModel;
       existingIoTDevice.updatedBy = userId;
 
-      const res = await this.iotDeviceRepository.save(existingIoTDevice);
-
-      // Only this if same organization
-      if (isSameOrganization) {
-        await this.deviceConnectionsRepository.save(connectionArray);
-      }
-      await this.deviceConnectionsRepository.save(defaultApplicationConnections);
-      await this.deviceConnectionsRepository.save(existingConnections);
-      await this.deviceConnectionsRepository.save(deviceConnections);
+      const res = await this.entityManager.transaction(async manager => {
+        const savedDevice = await manager.getRepository(IoTDevice).save(existingIoTDevice);
+        await this.dataTargetConnectionService.saveConnections(applicationConnections, manager);
+        // Old connections
+        await this.dataTargetConnectionService.saveConnections(deviceConnections, manager);
+        return savedDevice;
+      });
 
       return res;
     } catch (e) {

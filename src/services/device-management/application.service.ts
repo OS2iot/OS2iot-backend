@@ -31,7 +31,7 @@ import { MulticastService } from "@services/chirpstack/multicast.service";
 import { OrganizationService } from "@services/user-management/organization.service";
 import { PermissionService } from "@services/user-management/permission.service";
 import { Brackets, DeleteResult, In, Repository } from "typeorm";
-import { IoTDevicePayloadDecoderDataTargetConnectionService } from "@services/device-management/iot-device-payload-decoder-data-target-connection.service";
+import { DataTargetConnectionService } from "@services/device-management/data-target-connection.service";
 import { DataTargetType } from "@enum/data-target-type.enum";
 
 @Injectable()
@@ -49,8 +49,8 @@ export class ApplicationService {
     private chirpstackDeviceService: ChirpstackDeviceService,
     @Inject(forwardRef(() => PermissionService))
     private permissionService: PermissionService,
-    @Inject(forwardRef(() => IoTDevicePayloadDecoderDataTargetConnectionService))
-    private connectionService: IoTDevicePayloadDecoderDataTargetConnectionService,
+    @Inject(forwardRef(() => DataTargetConnectionService))
+    private connectionService: DataTargetConnectionService,
     private chirpstackApplicationService: ApplicationChirpstackService
   ) {}
 

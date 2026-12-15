@@ -5,7 +5,7 @@ import { IoTDevice } from "@entities/iot-device.entity";
 import { PayloadDecoder } from "@entities/payload-decoder.entity";
 import { KafkaTopic } from "@enum/kafka-topic.enum";
 import { Injectable, Logger } from "@nestjs/common";
-import { IoTDevicePayloadDecoderDataTargetConnectionService } from "@services/device-management/iot-device-payload-decoder-data-target-connection.service";
+import { DataTargetConnectionService } from "@services/device-management/data-target-connection.service";
 import { AbstractKafkaConsumer } from "@services/kafka/kafka.abstract.consumer";
 import { CombinedSubscribeTo } from "@services/kafka/kafka.decorator";
 import { KafkaPayload } from "@services/kafka/kafka.message";
@@ -18,19 +18,15 @@ import { ChirpstackDeviceService } from "@services/chirpstack/chirpstack-device.
 
 @Injectable()
 export class PayloadDecoderListenerService extends AbstractKafkaConsumer {
+  private readonly logger = new Logger(PayloadDecoderListenerService.name);
+
   constructor(
-    private connectionService: IoTDevicePayloadDecoderDataTargetConnectionService,
+    private connectionService: DataTargetConnectionService,
     private chirpstackDeviceService: ChirpstackDeviceService,
     private kafkaService: KafkaService,
     private executor: PayloadDecoderExecutorService
   ) {
     super();
-  }
-
-  private readonly logger = new Logger(PayloadDecoderListenerService.name);
-
-  protected registerTopic(): void {
-    this.addTopic(KafkaTopic.RAW_REQUEST, PayloadDecoderListenerService.name);
   }
 
   @CombinedSubscribeTo(KafkaTopic.RAW_REQUEST, PayloadDecoderListenerService.name)
@@ -46,8 +42,27 @@ export class PayloadDecoderListenerService extends AbstractKafkaConsumer {
     await this.doTransformationsAndSend(connections, dto);
   }
 
+  async makeTransformedPayload(
+    id: number,
+    payloadTransformerId: number,
+    decodedPayload: string
+  ): Promise<TransformedPayloadDto> {
+    return {
+      iotDeviceId: id,
+      payload: JSON.parse(decodedPayload),
+      payloadDecoderId: payloadTransformerId,
+    };
+  }
+
+  protected registerTopic(): void {
+    this.addTopic(KafkaTopic.RAW_REQUEST, PayloadDecoderListenerService.name);
+  }
+
   private async doTransformationsAndSend(connections: ListAllConnectionsResponseDto, dto: RawIoTDeviceRequestDto) {
-    const uniqueCombinations = _.uniqBy(connections.data, x => x.payloadDecoder?.id);
+    const uniqueCombinations = _.uniqBy(
+      connections.data.flatMap(c => c.consumers),
+      x => x.payloadDecoder?.id
+    );
     for (const connection of uniqueCombinations) {
       try {
         const iotDevice = connection.iotDevices.find(x => x.id === dto.iotDeviceId);
@@ -119,17 +134,5 @@ export class PayloadDecoderListenerService extends AbstractKafkaConsumer {
       const metadata = rawStatus as RecordMetadata[];
       this.logger.debug(`kafka status '${metadata[0].errorCode}'`);
     }
-  }
-
-  async makeTransformedPayload(
-    id: number,
-    payloadTransformerId: number,
-    decodedPayload: string
-  ): Promise<TransformedPayloadDto> {
-    return {
-      iotDeviceId: id,
-      payload: JSON.parse(decodedPayload),
-      payloadDecoderId: payloadTransformerId,
-    };
   }
 }

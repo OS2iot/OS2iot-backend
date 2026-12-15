@@ -14,13 +14,13 @@ import {
 
 import { Application } from "@entities/application.entity";
 import { DbBaseEntity } from "@entities/base.entity";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
 import { ReceivedMessage } from "@entities/received-message.entity";
 import { ReceivedMessageMetadata } from "@entities/received-message-metadata.entity";
 import { IoTDeviceType } from "@enum/device-type.enum";
 import { DeviceModel } from "./device-model.entity";
 import { Multicast } from "./multicast.entity";
 import { ReceivedMessageSigFoxSignals } from "./received-message-sigfox-signals.entity";
+import { DataTargetConnectionConsumer } from "@entities/data-target-connection-consumer.entity";
 
 @Entity("iot_device")
 @TableInheritance({
@@ -78,8 +78,8 @@ export abstract class IoTDevice extends DbBaseEntity {
   )
   receivedMessagesMetadata: ReceivedMessageMetadata[];
 
-  @ManyToMany(() => IoTDevicePayloadDecoderDataTargetConnection, connection => connection.iotDevices)
-  connections: IoTDevicePayloadDecoderDataTargetConnection[];
+  @ManyToMany(() => DataTargetConnectionConsumer, consumer => consumer.iotDevices)
+  connections: DataTargetConnectionConsumer[];
 
   @ManyToOne(() => DeviceModel, deviceModel => deviceModel.devices, {
     onDelete: "RESTRICT",

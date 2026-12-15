@@ -28,7 +28,7 @@ import { IoTDeviceService } from "@services/device-management/iot-device.service
 import { IoTDeviceType } from "@enum/device-type.enum";
 import { ChirpstackDeviceService } from "@services/chirpstack/chirpstack-device.service";
 import { OrganizationService } from "@services/user-management/organization.service";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
 
 @Injectable()
 export class DataTargetService {
@@ -62,7 +62,7 @@ export class DataTargetService {
       .createQueryBuilder("datatarget")
       .where('datatarget."organizationId" = :organizationId', { organizationId: query.organizationId })
       .leftJoinAndSelect("datatarget.connections", "connections")
-      .loadRelationCountAndMap("dataTarget.iotDevicesCount", "connections.iotDevices")
+      .loadRelationCountAndMap("dataTarget.iotDevicesCount", "connections.consumers")
       .limit(query.limit)
       .offset(query.offset)
       .orderBy(query.orderOn, query.sort ?? "ASC");
@@ -78,7 +78,7 @@ export class DataTargetService {
     );
     resultWithErrorInfo.forEach(dt => {
       dt.iotDevicesCount = dt.connections.reduce(
-        (sum, c: IoTDevicePayloadDecoderDataTargetConnection & { iotDevicesCount: number }) => sum + c.iotDevicesCount,
+        (sum, c: DataTargetConnection & { iotDevicesCount: number }) => sum + c.iotDevicesCount,
         0
       );
       dt.connections = undefined;
@@ -127,18 +127,15 @@ export class DataTargetService {
     const res = this.dataTargetRepository
       .createQueryBuilder("dt")
       .addSelect("dt.clientSecret")
-      .innerJoin("iot_device_payload_decoder_data_target_connection", "con", 'con."dataTargetId" = dt.id')
-      .innerJoin(
-        "iot_dev_pay_dec_dat_tar_con_iot_dev_iot_dev",
-        "jt",
-        'jt."iotDevicePayloadDecoderDataTargetConnectionId" = con.id'
-      )
-      .where('jt."iotDeviceId" = :iotDeviceId', { iotDeviceId: iotDeviceId });
+      .innerJoin("dt.connections", "con")
+      .innerJoin("con.consumers", "consumer")
+      .innerJoin("consumer.iotDevices", "device")
+      .where("device.id = :iotDeviceId", { iotDeviceId: iotDeviceId });
     if (payloadDecoderId === null) {
-      return await res.andWhere('con."payloadDecoderId" is null').getMany();
+      return await res.andWhere('consumer."payloadDecoderId" is null').getMany();
     } else {
       return await res
-        .andWhere('con."payloadDecoderId" = :decoderId', {
+        .andWhere('consumer."payloadDecoderId" = :decoderId', {
           decoderId: payloadDecoderId,
         })
         .getMany();
