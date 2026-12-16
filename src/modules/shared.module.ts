@@ -14,7 +14,7 @@ import { GatewayStatusHistory } from "@entities/gateway-status-history.entity";
 import { Gateway } from "@entities/gateway.entity";
 import { GenericHTTPDevice } from "@entities/generic-http-device.entity";
 import { HttpPushDataTarget } from "@entities/http-push-data-target.entity";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
 import { IoTDevice } from "@entities/iot-device.entity";
 import { LoRaWANDevice } from "@entities/lorawan-device.entity";
 import { LorawanMulticastDefinition } from "@entities/lorawan-multicast.entity";
@@ -35,6 +35,7 @@ import { SigFoxDevice } from "@entities/sigfox-device.entity";
 import { SigFoxGroup } from "@entities/sigfox-group.entity";
 import { User } from "@entities/user.entity";
 import { AuditLog } from "@services/audit-log.service";
+import { DataTargetConnectionConsumer } from "@entities/data-target-connection-consumer.entity";
 
 @Module({
   imports: [
@@ -49,7 +50,8 @@ import { AuditLog } from "@services/audit-log.service";
       MqttDataTarget,
       OpenDataDkDataTarget,
       IoTDevice,
-      IoTDevicePayloadDecoderDataTargetConnection,
+      DataTargetConnection,
+      DataTargetConnectionConsumer,
       DeviceModel,
       LoRaWANDevice,
       OpenDataDkDataset,

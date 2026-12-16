@@ -2,8 +2,8 @@ import { Column, Entity, ManyToOne, OneToMany, OneToOne, TableInheritance } from
 import { DbBaseEntity } from "@entities/base.entity";
 import { OpenDataDkDataset } from "@entities/open-data-dk-dataset.entity";
 import { DataTargetType } from "@enum/data-target-type.enum";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "./iot-device-payload-decoder-data-target-connection.entity";
 import { Organization } from "@entities/organization.entity";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
 
 @Entity("data_target")
 @TableInheritance({
@@ -24,8 +24,8 @@ export abstract class DataTarget extends DbBaseEntity {
   @ManyToOne(_ => Organization, application => application.dataTargets, { onDelete: "CASCADE" })
   organization: Organization;
 
-  @OneToMany(type => IoTDevicePayloadDecoderDataTargetConnection, c => c.dataTarget)
-  connections: IoTDevicePayloadDecoderDataTargetConnection[];
+  @OneToMany(type => DataTargetConnection, c => c.dataTarget)
+  connections: DataTargetConnection[];
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   @OneToOne(type => OpenDataDkDataset, o => o.dataTarget, {

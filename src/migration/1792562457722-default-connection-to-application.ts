@@ -1,5 +1,5 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
 import { Application } from "@entities/application.entity";
 import { IoTDevice } from "@entities/iot-device.entity";
 
@@ -24,7 +24,7 @@ export class DefaultConnectionToApplication1792562457722 implements MigrationInt
       `ALTER TABLE "iot_device_payload_decoder_data_target_connection" ADD CONSTRAINT "FK_e0b3787e3b4d0afeb81777c6403" FOREIGN KEY ("applicationId") REFERENCES "application"("id") ON DELETE CASCADE ON UPDATE NO ACTION`
     );
 
-    const connections: IoTDevicePayloadDecoderDataTargetConnection[] = await queryRunner.query(
+    const connections: DataTargetConnection[] = await queryRunner.query(
       `SELECT * FROM "iot_device_payload_decoder_data_target_connection"`
     );
     const deviceConnections: deviceConnection[] = await queryRunner.query(

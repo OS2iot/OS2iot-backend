@@ -18,7 +18,7 @@ import { Multicast } from "./multicast.entity";
 import { Permission } from "./permissions/permission.entity";
 import { DbBaseEntity } from "@entities/base.entity";
 import { nameof } from "@helpers/type-helper";
-import { IoTDevicePayloadDecoderDataTargetConnection } from "@entities/iot-device-payload-decoder-data-target-connection.entity";
+import { DataTargetConnection } from "@entities/data-target-connection.entity";
 
 @Entity("application")
 @Unique(["name"])
@@ -39,11 +39,11 @@ export class Application extends DbBaseEntity {
 
   @OneToMany(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    type => IoTDevicePayloadDecoderDataTargetConnection,
+    type => DataTargetConnection,
     connection => connection.application,
     { onDelete: "CASCADE" }
   )
-  connections: IoTDevicePayloadDecoderDataTargetConnection[];
+  connections: DataTargetConnection[];
 
   @OneToMany(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
