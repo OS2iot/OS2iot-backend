@@ -68,7 +68,7 @@ export class OpenDataDkSharingService {
 
   private async decodeData(rawData: OpenDataDkDataset) {
     const results: any[] = [];
-    for (const consumer of rawData.dataTarget.connections.flatMap(c => c.consumers)) {
+    for (const consumer of rawData.dataTarget.connections.flatMap(connection => connection.consumers)) {
       this.logger.debug(`Got connection(${consumer.id})`);
       for (const device of consumer.iotDevices) {
         await this.decodeDevice(device, consumer, results);

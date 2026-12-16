@@ -60,12 +60,12 @@ export class PayloadDecoderListenerService extends AbstractKafkaConsumer {
 
   private async doTransformationsAndSend(connections: ListAllConnectionsResponseDto, dto: RawIoTDeviceRequestDto) {
     const uniqueCombinations = _.uniqBy(
-      connections.data.flatMap(c => c.consumers),
-      x => x.payloadDecoder?.id
+      connections.data.flatMap(connection => connection.consumers),
+      consumer => consumer.payloadDecoder?.id
     );
     for (const connection of uniqueCombinations) {
       try {
-        const iotDevice = connection.iotDevices.find(x => x.id === dto.iotDeviceId);
+        const iotDevice = connection.iotDevices.find(device => device.id === dto.iotDeviceId);
 
         await this.decodeAndSendTransformed(connection.payloadDecoder, iotDevice, dto.rawPayload);
       } catch (err) {

@@ -7,7 +7,6 @@ import { DataTargetConnectionConsumer } from "@entities/data-target-connection-c
 @Entity("iot_device_payload_decoder_data_target_connection")
 @Index(["dataTarget"])
 @Index(["application"])
-// @Index(["application", "dataTarget"], {unique: true})
 export class DataTargetConnection extends DbBaseEntity {
   @OneToMany(() => DataTargetConnectionConsumer, consumer => consumer.connection)
   consumers: DataTargetConnectionConsumer[];

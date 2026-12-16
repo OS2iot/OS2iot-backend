@@ -384,10 +384,10 @@ export class IoTDeviceService {
         await this.dataTargetConnectionService.findAllByApplicationId({
           applicationId: existingIoTDevice.application.id,
         })
-      ).data.filter(c =>
-        c.consumers
-          .flatMap(c => c.iotDevices)
-          .map(d => d.id)
+      ).data.filter(connection =>
+        connection.consumers
+          .flatMap(consumer => consumer.iotDevices)
+          .map(device => device.id)
           .includes(existingIoTDevice.id)
       );
 
@@ -396,10 +396,10 @@ export class IoTDeviceService {
         await this.dataTargetConnectionService.findAllByApplicationId({ applicationId: application.id })
       ).data;
       for (const consumer of deviceConnections
-        .flatMap(c => c.consumers)
-        .filter(c => c.iotDevices.map(d => d.id).includes(id))) {
+        .flatMap(connection => connection.consumers)
+        .filter(c => c.iotDevices.map(device => device.id).includes(id))) {
         const connection = deviceConnections.find(c => c.consumers.map(c => c.id).includes(consumer.id));
-        consumer.iotDevices = consumer.iotDevices.filter(d => d.id !== existingIoTDevice.id);
+        consumer.iotDevices = consumer.iotDevices.filter(device => device.id !== existingIoTDevice.id);
         const matchingConnections = applicationConnections.filter(c => c.dataTarget.id === connection.dataTarget.id);
 
         if (matchingConnections.length === 0) {
@@ -427,7 +427,7 @@ export class IoTDeviceService {
             .flatMap(c => c.consumers)
             .filter(c => c.payloadDecoder?.id === consumer.payloadDecoder?.id)
             .forEach(c => {
-              if (!c.iotDevices.some(d => d.id === existingIoTDevice.id)) {
+              if (!c.iotDevices.some(device => device.id === existingIoTDevice.id)) {
                 c.iotDevices.push(existingIoTDevice);
               }
             });

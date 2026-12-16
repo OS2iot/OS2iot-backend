@@ -204,7 +204,7 @@ export class DataTargetConnectionController {
     try {
       const oldConnection = await this.service.findOne(id);
       await this.checkUserHasWriteAccessToAllIotDevices(
-        oldConnection.consumers.flatMap(c => c.iotDevices).map(x => x.id),
+        oldConnection.consumers.flatMap(c => c.iotDevices).map(device => device.id),
         req
       );
       const result = await this.service.delete(id);
@@ -221,8 +221,8 @@ export class DataTargetConnectionController {
 
   private async checkUserHasWriteAccessToAllIotDevices(ids: number[], req: AuthenticatedRequest) {
     const iotDevices = await this.iotDeviceService.findManyByIds(ids);
-    iotDevices.forEach(x => {
-      checkIfUserHasAccessToApplication(req, x.application.id, ApplicationAccessScope.Write);
+    iotDevices.forEach(device => {
+      checkIfUserHasAccessToApplication(req, device.application.id, ApplicationAccessScope.Write);
     });
   }
 
@@ -233,8 +233,8 @@ export class DataTargetConnectionController {
       updateDto.consumers.flatMap(c => c.iotDeviceIds),
       req
     );
-    const oldIds = oldConnection.consumers.flatMap(c => c.iotDevices).map(x => x.id);
-    if (updateDto.consumers.flatMap(c => c.iotDeviceIds) != oldIds) {
+    const oldIds = oldConnection.consumers.flatMap(consumer => consumer.iotDevices).map(x => x.id);
+    if (updateDto.consumers.flatMap(consumer => consumer.iotDeviceIds) != oldIds) {
       await this.checkUserHasWriteAccessToAllIotDevices(oldIds, req);
     }
   }
