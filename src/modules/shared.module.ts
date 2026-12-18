@@ -36,6 +36,7 @@ import { SigFoxGroup } from "@entities/sigfox-group.entity";
 import { User } from "@entities/user.entity";
 import { AuditLog } from "@services/audit-log.service";
 import { DataTargetConnectionConsumer } from "@entities/data-target-connection-consumer.entity";
+import { ContactPerson } from "@entities/contact-person.entity";
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { DataTargetConnectionConsumer } from "@entities/data-target-connection-c
       MQTTExternalBrokerDevice,
       Gateway,
       Downlink,
+      ContactPerson,
     ]),
   ],
   providers: [AuditLog],
