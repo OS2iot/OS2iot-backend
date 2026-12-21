@@ -65,8 +65,8 @@ export class DataTargetService {
       .where('datatarget."organizationId" = :organizationId', { organizationId: query.organizationId })
       .leftJoinAndSelect("datatarget.connections", "connections")
       .loadRelationCountAndMap("dataTarget.iotDevicesCount", "connections.consumers")
-      .skip(+query.offset)
-      .take(+query.limit)
+      .skip(query.offset)
+      .take(query.limit)
       .orderBy(sort, query.sort ?? "ASC");
 
     const [result, total] = await queryBuilder.getManyAndCount();

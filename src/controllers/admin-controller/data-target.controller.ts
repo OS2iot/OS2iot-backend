@@ -87,7 +87,7 @@ export class DataTargetController {
     const dataTargetAdmin = req.user.permissions.getAllOrganizationsWithDataTargetAdmin();
     let dataTarget;
     try {
-      dataTarget = await this.dataTargetService.findOneWithHasRecentError(id);
+      dataTarget = await this.dataTargetService.findOneWithHasRecentError(id, false);
       if (!dataTargetAdmin.includes(dataTarget.organization.id) && !req.user.permissions.isGlobalAdmin) {
         this.dataTargetService.hideDataTargetSecret(dataTarget);
       }
