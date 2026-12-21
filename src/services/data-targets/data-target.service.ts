@@ -29,6 +29,7 @@ import { IoTDeviceType } from "@enum/device-type.enum";
 import { ChirpstackDeviceService } from "@services/chirpstack/chirpstack-device.service";
 import { OrganizationService } from "@services/user-management/organization.service";
 import { DataTargetConnection } from "@entities/data-target-connection.entity";
+import { ListAllEntitiesDto } from "@dto/list-all-entities.dto";
 
 @Injectable()
 export class DataTargetService {
@@ -58,14 +59,15 @@ export class DataTargetService {
     query?: ListAllDataTargetsDto,
     hideSecrets: boolean = true
   ): Promise<ListAllDataTargetsResponseDto> {
+    const sort = this.getSortingForDataTarget(query);
     let queryBuilder = this.dataTargetRepository
       .createQueryBuilder("datatarget")
       .where('datatarget."organizationId" = :organizationId', { organizationId: query.organizationId })
       .leftJoinAndSelect("datatarget.connections", "connections")
       .loadRelationCountAndMap("dataTarget.iotDevicesCount", "connections.consumers")
-      .limit(query.limit)
-      .offset(query.offset)
-      .orderBy(query.orderOn, query.sort ?? "ASC");
+      .skip(+query.offset)
+      .take(+query.limit)
+      .orderBy(sort, query.sort ?? "ASC");
 
     const [result, total] = await queryBuilder.getManyAndCount();
     if (hideSecrets) {
@@ -275,6 +277,23 @@ export class DataTargetService {
     };
   }
 
+  public hideDataTargetSecret(dataTarget: DataTarget) {
+    switch (dataTarget.type) {
+      case DataTargetType.HttpPush:
+        (dataTarget as HttpPushDataTarget).authorizationHeader = "***";
+        break;
+      case DataTargetType.MQTT:
+        (dataTarget as MqttDataTarget).mqttPassword = "***";
+        break;
+      case DataTargetType.OpenDataDK:
+        break;
+      case DataTargetType.Fiware:
+        (dataTarget as FiwareDataTarget).authorizationHeader = "***";
+        (dataTarget as FiwareDataTarget).clientSecret = "***";
+        break;
+    }
+  }
+
   private async mapDtoToDataTarget(dataTargetDto: CreateDataTargetDto, dataTarget: DataTarget): Promise<DataTarget> {
     dataTarget.name = dataTargetDto.name;
     if (dataTargetDto.organizationId != null) {
@@ -346,20 +365,19 @@ export class DataTargetService {
     return new childDataTargetType();
   }
 
-  private hideDataTargetSecret(dataTarget: DataTarget) {
-    switch (dataTarget.type) {
-      case DataTargetType.HttpPush:
-        (dataTarget as HttpPushDataTarget).authorizationHeader = "***";
-        break;
-      case DataTargetType.MQTT:
-        (dataTarget as MqttDataTarget).mqttPassword = "***";
-        break;
-      case DataTargetType.OpenDataDK:
-        break;
-      case DataTargetType.Fiware:
-        (dataTarget as FiwareDataTarget).authorizationHeader = "***";
-        (dataTarget as FiwareDataTarget).clientSecret = "***";
-        break;
+  private getSortingForDataTarget(query: ListAllEntitiesDto) {
+    let orderBy = "datatarget.id";
+
+    if (!query.orderOn) {
+      return orderBy;
     }
+
+    if (query.orderOn === "name") {
+      orderBy = "datatarget.name";
+    } else if (query.orderOn === "type") {
+      orderBy = `datatarget.type`;
+    }
+
+    return orderBy;
   }
 }
