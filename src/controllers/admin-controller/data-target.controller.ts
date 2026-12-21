@@ -73,7 +73,11 @@ export class DataTargetController {
         OrganizationAccessScope.ApplicationRead,
       ]);
       const dataTargetAdmin = req.user.permissions.getAllOrganizationsWithDataTargetAdmin();
-      return await this.dataTargetService.findAndCountAllWithPagination(query, dataTargetAdmin.length === 0);
+      let hideSecrets = true;
+      if (dataTargetAdmin.includes(query.organizationId)) {
+        hideSecrets = false;
+      }
+      return await this.dataTargetService.findAndCountAllWithPagination(query, hideSecrets);
     }
   }
 
@@ -83,10 +87,10 @@ export class DataTargetController {
     const dataTargetAdmin = req.user.permissions.getAllOrganizationsWithDataTargetAdmin();
     let dataTarget;
     try {
-      dataTarget = await this.dataTargetService.findOneWithHasRecentError(
-        id,
-        dataTargetAdmin.length === 0 && !req.user.permissions.isGlobalAdmin
-      );
+      dataTarget = await this.dataTargetService.findOneWithHasRecentError(id, false);
+      if (!dataTargetAdmin.includes(dataTarget.organization.id) && !req.user.permissions.isGlobalAdmin) {
+        this.dataTargetService.hideDataTargetSecret(dataTarget);
+      }
     } catch (err) {
       throw new NotFoundException(ErrorCodes.IdDoesNotExists);
     }

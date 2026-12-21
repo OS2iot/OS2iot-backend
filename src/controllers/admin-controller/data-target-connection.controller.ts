@@ -93,7 +93,7 @@ export class DataTargetConnectionController {
     if (req.user.permissions.isGlobalAdmin) {
       return await this.service.findAllByApplicationId(query);
     } else {
-      checkIfUserHasAccessToApplication(req, query.applicationId, ApplicationAccessScope.Read);
+      checkIfUserHasAccessToApplication(req, +query.applicationId, ApplicationAccessScope.Read);
       return await this.service.findAllByApplicationId(query);
     }
   }
@@ -107,7 +107,9 @@ export class DataTargetConnectionController {
     if (req.user.permissions.getAllApplicationsWithAtLeastRead().length === 0 && !req.user.permissions.isGlobalAdmin) {
       throw new NotFoundException(ErrorCodes.IdDoesNotExists);
     }
-    return this.service.findOne(id);
+    const connection = await this.service.findOne(id);
+    checkIfUserHasAccessToApplication(req, connection.application.id, ApplicationAccessScope.Read);
+    return connection;
   }
 
   @Post()

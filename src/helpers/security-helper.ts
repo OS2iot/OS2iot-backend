@@ -27,15 +27,15 @@ export function checkIfUserHasAccessToOrganization(
 ): void {
   if (!Number.isInteger(+organizationId)) return;
 
-  let allowedOrganizations: number[] = []
+  let allowedOrganizations: number[] = [];
 
-    if (Array.isArray(scopes)) {
-      scopes.forEach(scope => {
-        allowedOrganizations.push(...getAllowedOrganizations(req, scope));
-      });
-    } else {
-      allowedOrganizations = getAllowedOrganizations(req, scopes);
-    }
+  if (Array.isArray(scopes)) {
+    scopes.forEach(scope => {
+      allowedOrganizations.push(...getAllowedOrganizations(req, scope));
+    });
+  } else {
+    allowedOrganizations = getAllowedOrganizations(req, scopes);
+  }
 
   checkIfGlobalAdminOrInList(req, allowedOrganizations, organizationId);
 }
@@ -65,7 +65,9 @@ export function checkIfUserHasAccessToApplication(
   applicationId: number,
   scope: ApplicationAccessScope
 ): void {
-  if (!Number.isInteger(applicationId)) return;
+  if (!Number.isInteger(applicationId)) {
+    throw new ForbiddenException();
+  }
 
   let allowedOrganizations: number[] = [];
 
