@@ -116,8 +116,7 @@ export class OpenDataDkSharingService {
     return this.repository
       .createQueryBuilder("dataset")
       .innerJoin("dataset.dataTarget", "dt")
-      .innerJoin("dt.application", "app")
-      .innerJoin("app.belongsTo", "org");
+      .innerJoin("dt.organization", "org");
   }
 
   private mapToDCAT(organization: Organization, datasets: OpenDataDkDataset[]): DCATRootObject {
