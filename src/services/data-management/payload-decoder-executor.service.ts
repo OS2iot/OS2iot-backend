@@ -1,6 +1,4 @@
-import { AuthenticatedRequest } from "@dto/internal/authenticated-request";
 import { IoTDevice } from "@entities/iot-device.entity";
-import { ApplicationAccessScope, checkIfUserHasAccessToApplication } from "@helpers/security-helper";
 import { Injectable, Logger } from "@nestjs/common";
 import * as worker_threads from "node:worker_threads";
 
@@ -8,17 +6,17 @@ import * as worker_threads from "node:worker_threads";
 export class PayloadDecoderExecutorService {
   private readonly logger = new Logger(PayloadDecoderExecutorService.name);
 
-  async allUntrustedCodeWithJsonStrings(
-    code: string,
-    iotDeviceString: string,
-    rawPayloadString: string
-  ): Promise<string> {
-    const iotDevice = JSON.parse(iotDeviceString);
-    const rawPayload = JSON.parse(rawPayloadString);
-    const parsedCode = JSON.parse(code);
-
-    return await this.callUntrustedCode(parsedCode, iotDevice, rawPayload);
-  }
+  // async allUntrustedCodeWithJsonStrings(
+  //   code: string,
+  //   iotDeviceString: string,
+  //   rawPayloadString: string
+  // ): Promise<string> {
+  //   const iotDevice = JSON.parse(iotDeviceString);
+  //   const rawPayload = JSON.parse(rawPayloadString);
+  //   const parsedCode = JSON.parse(code);
+  //
+  //   return await this.callUntrustedCode(parsedCode, iotDevice, rawPayload);
+  // }
 
   async callUntrustedCode(code: string, iotDevice: IoTDevice | any, rawPayload: JSON): Promise<string> {
     // Left as check of surrounding code for worker function
